@@ -9,7 +9,7 @@
   
   <!-- <include file="$(find-pkg-share very_simple_robot_simulator)/launch/world_state.xml" /> -->
   <node pkg="very_simple_robot_simulator" name="world_state_gui" exec="world_state_gui.py" output="screen" >
-    <param name="map_file" value="src/lab3/config/mapa.yaml" />
+    <param name="map_file" value="$(find-pkg-share lab3)/config/mapa.yaml" />
   </node>
 
 
