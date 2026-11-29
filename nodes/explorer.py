@@ -10,8 +10,8 @@ import random
 
 #===========================
 #Parametros de alineacion
-STEP = 1.0                       
-SAFE_RADIUS = 0.30               
+STEP = 0.9                 
+SAFE_RADIUS = 0.28               
 ROBOT_RADIUS = 0.23
 MIN_ADVANCE = 0.20                
 FOV_HALF_DEG = 28                 
@@ -19,7 +19,7 @@ SIDE_FROM_DEG = 10
 WALL_RAY_DEG = 20                 
 ALIGN_TOL = math.radians(6)       
 ALIGN_MAX = math.radians(45)      
-TURN_BIAS = 0.7                  
+TURN_BIAS = 0.3                  
 EXPLORE_TURN_PROB = 0.1
 
 
