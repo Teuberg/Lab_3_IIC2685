@@ -37,7 +37,6 @@ class LikelyhoodFieldModelTest(Node):
             for y in np.linspace(0, 2.7, 100):
                 pose = Pose()
                 pose.position.x, pose.position.y = (float(x), float(y))
-                pose.orientation = pose_msg.orientation
                 self.x.append(x)
                 self.y.append(y)
                 poses.poses.append(pose)
@@ -47,6 +46,7 @@ class LikelyhoodFieldModelTest(Node):
     def sensor_cb(self, probs_msg):
         probs = np.array(probs_msg.data)
         probs = np.exp(probs - probs.max())
+        probs = np.interp(probs, (probs.min(), probs.max()), (0, 50))
         self.ax.clear()
         self.ax.imshow(self.img, cmap="gray", origin="lower", extent=[0, 2.7, 0, 2.7], aspect="equal")
         self.ax.scatter(self.x, self.y, color="red", s=probs)
