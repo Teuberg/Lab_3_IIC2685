@@ -26,7 +26,6 @@ install(PROGRAMS
 
   #Parte 3: Todo juntito
   nodes/localizer.py
-  nodes/particle_viewer.py
 
   DESTINATION lib/${PROJECT_NAME}
 )

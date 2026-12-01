@@ -68,7 +68,7 @@ class LikelyhoodFieldModel(Node):
             in_bounds = (row >= 0) & (row < self.height) & (col >= 0) & (col < self.width)
             prob_hit = np.zeros_like(self.laser_z)
             prob_hit[in_bounds] = self.likelihood_field[row[in_bounds], col[in_bounds]]
-            q = float(np.prod(Z_HIT * prob_hit + Z_RANDOM / self.z_max))
+            q = float(np.sum(np.log(Z_HIT * prob_hit + Z_RANDOM / self.z_max)))
             prob_list.append(q)
         msg.data = prob_list
         self.probs_pub.publish(msg)
