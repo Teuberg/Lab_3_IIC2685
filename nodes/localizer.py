@@ -8,10 +8,12 @@ from nav_msgs.msg import OccupancyGrid
 from geometry_msgs.msg import Pose, PoseArray, PoseStamped
 from std_msgs.msg import Empty, Float64MultiArray
 
-SENSOR_DELAY = 0.3          # s: esperar un scan ma nueito despues de moverse
+# PROFE AVISO QUE CAMBIE UN PAR DE COSAS PARA QUE PARE CUANDO LLEGA A UN NIVEL DE CERTEZA
 
-# Modelo de movimiento (ruido gaussiano)
-SIGMA_TRANS_BASE = 0.01     # m
+SENSOR_DELAY = 0.3          # s: espera pa repetir el ciclo
+
+
+SIGMA_TRANS_BASE = 0.01     # f
 SIGMA_TRANS_REL = 0.05      # fraccion de la distancia avanzada
 SIGMA_ROT_BASE = 0.02       # rad
 SIGMA_ROT_REL = 0.05        # fraccion del giro
@@ -22,68 +24,72 @@ JITTER_XY = 0.005
 JITTER_TH = 0.01
 
 # Criterio de localizacion
-CLUSTER_RADIUS = 0.15       # m
-CLUSTER_ANGLE = 0.35        # rad
-CLUSTER_FRACTION = 0.90
-MIN_UPDATES = 8
+CLUSTER_RADIUS = 0.15       # Este es criterio radial para definir cluster
+CLUSTER_ANGLE = 0.35        # Y acá el angulo
+CLUSTER_FRACTION = 0.9  # YA ACA LO AGREGUE PROFE AHORA PARARA CUANDO LLEGUE A ESTE
+MIN_UPDATES = 0 # NO ME PEGUE POR CAMBIAR CODIGO NO SE LEER PERDOOON 
 
-FRAME = 'world_map'
+FRAME = "world_map"
 
 
 def wrap(a):
     return np.arctan2(np.sin(a), np.cos(a))
+    # Ahorra harto tiempo eto
 
 
 class Localizer(Node):
     def __init__(self):
-        super().__init__('Localizer')
-        self.declare_parameter('n_particles', 3000)
-        self.declare_parameter('temper', 0.5)
-        self.n = int(self.get_parameter('n_particles').value)
-        self.temper = float(self.get_parameter('temper').value)
+        super().__init__("Localizer")
+        self.declare_parameter("n_particles", 3000) #esto es de base nomas 
+        self.declare_parameter("temper", 0.5) # despues se cambia abajo por el launchfile
+        self.n = int(self.get_parameter("n_particles").value)
+        self.temper = float(self.get_parameter("temper").value)
         self.rng = np.random.default_rng()
 
         self.grid = None
-        self.particles = None       # (N, 3): x, y, theta
-        self.waiting = False        # esperando /probabilidad_poses
+        self.particles = None
+        self.waiting = False
         self.localized = False
         self.updates = 0
         self.timer = None
 
         map_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.create_subscription(OccupancyGrid, '/world_map', self.map_cb, map_qos)
-        self.create_subscription(Pose, '/displacement', self.displacement_cb, 5)
-        self.create_subscription(Float64MultiArray, '/probabilidad_poses', self.probs_cb, 5)
+        self.create_subscription(OccupancyGrid, "/world_map", self.map_cb, map_qos)
+        self.create_subscription(Pose, "/displacement", self.displacement_cb, 5)
+        self.create_subscription(Float64MultiArray, "/probabilidad_poses", self.probs_cb, 5)
 
-        self.particles_pub = self.create_publisher(PoseArray, '/particles', 5)
-        self.hyp_pub = self.create_publisher(PoseArray, '/poses_hipotesis', 5)
-        self.estimate_pub = self.create_publisher(PoseStamped, '/estimated_pose', 5)
-        self.localized_pub = self.create_publisher(Empty, '/localized', 1)
+        self.particles_pub = self.create_publisher(PoseArray, "/particles", 5)
+        self.hyp_pub = self.create_publisher(PoseArray, "/poses_hipotesis", 5)
+        self.estimate_pub = self.create_publisher(PoseStamped, "/estimated_pose", 5)
+        self.localized_pub = self.create_publisher(Empty, "/localized", 1)
 
     # ===========================
     # Callbacks
-    def map_cb(self, msg):
+    # ==========================
+
+    def map_cb(self, msg): # Recibo lo de la parte 2
         self.res = msg.info.resolution
         self.ox = msg.info.origin.position.x
         self.oy = msg.info.origin.position.y
         self.w = msg.info.width
         self.h = msg.info.height
         self.grid = np.array(msg.data, dtype=np.int8).reshape((self.h, self.w))
-        self.free_cells = np.argwhere(self.grid == 0)      # (row, col)
+        self.free_cells = np.argwhere(self.grid == 0) 
         if len(self.free_cells) == 0:
             self.get_logger().error("El mapa no tiene celdas libres (grid == 0)")
             return
         self.init_particles()
         self.get_logger().info(
-            f"{self.n} particulas iniciales, temper={self.temper}, frame_mapa='{msg.header.frame_id}'")
+            f'{self.n} particulas iniciales, temper={self.temper}, frame_mapa="{msg.header.frame_id}"')
 
-    def displacement_cb(self, msg):
+    def displacement_cb(self, msg): 
         if self.particles is None or self.localized or self.waiting:
-            return
+            return # Acá le digo que pare si llega al requerimiento se quede quietito
         d = msg.position.x
         yaw = 2.0 * math.atan2(msg.orientation.z, msg.orientation.w)
-        p, N = self.particles, self.n
-
+        p, N = self.particles, self.n 
+        # Esto es la inserción de ruido, en caso que se quiera bajar el error se podria
+        # Disminuir acá pero con disreciom
         if abs(yaw) > 1e-6:
             sigma = SIGMA_ROT_BASE + SIGMA_ROT_REL * abs(yaw)
             p[:, 2] = wrap(p[:, 2] + yaw + self.rng.normal(0, sigma, N))
@@ -97,12 +103,13 @@ class Localizer(Node):
         self.waiting = True
         self.timer = self.create_timer(SENSOR_DELAY, self.send_hypotheses)
 
-    def send_hypotheses(self):
+    def send_hypotheses(self): # Esto ve lo de publicar lo que cree por probabilidad
         self.timer.cancel()
         self.destroy_timer(self.timer)
         self.hyp_pub.publish(self.to_pose_array())
 
-    def probs_cb(self, msg):
+    def probs_cb(self, msg): # CB principal, pondera, remuestrea con ruido
+        # y publica las particulas
         if not self.waiting:
             return
         logq = np.array(msg.data, dtype=float)
@@ -128,8 +135,6 @@ class Localizer(Node):
         self.particles[:, 1] += self.rng.normal(0, JITTER_XY, self.n)
         self.particles[:, 2] = wrap(self.particles[:, 2] + self.rng.normal(0, JITTER_TH, self.n))
         self.updates += 1
-
-        # --- log de convergencia por paso ---
         mx, my = np.median(self.particles[:, 0]), np.median(self.particles[:, 1])
         frac = np.mean(np.hypot(self.particles[:, 0] - mx, self.particles[:, 1] - my) < CLUSTER_RADIUS)
         self.get_logger().info(
@@ -149,8 +154,10 @@ class Localizer(Node):
         self.particles_pub.publish(self.to_pose_array())
 
     # ===========================
-    # Funciones
-    def init_particles(self):
+    # Funciones (Como apoyo mas q nada pa q no quede gigante el codigo, lo dejo aca nomas)
+    # ===========================
+
+    def init_particles(self): #Para darle aleatoriedad alas particulas 
         idx = self.rng.integers(0, len(self.free_cells), self.n)
         rc = self.free_cells[idx]
         x = self.ox + (rc[:, 1] + self.rng.random(self.n) - 0.5) * self.res
@@ -159,7 +166,7 @@ class Localizer(Node):
         self.particles = np.column_stack((x, y, th))
         self.particles_pub.publish(self.to_pose_array())
 
-    def valid_mask(self):
+    def valid_mask(self): # Este watea al principio pero despues es solido
         col = np.round((self.particles[:, 0] - self.ox) / self.res).astype(int)
         row = np.round((self.particles[:, 1] - self.oy) / self.res).astype(int)
         inb = (row >= 0) & (row < self.h) & (col >= 0) & (col < self.w)
@@ -167,13 +174,13 @@ class Localizer(Node):
         ok[inb] = self.grid[row[inb], col[inb]] == 0
         return ok
 
-    def low_variance_resample(self, w):
+    def low_variance_resample(self, w): # suma de los pesos (jaja cumsum)
         positions = (self.rng.random() + np.arange(self.n)) / self.n
         cumsum = np.cumsum(w)
         cumsum[-1] = 1.0
         return np.searchsorted(cumsum, positions)
 
-    def check_localized(self):
+    def check_localized(self): #re ponderazión
         x, y, th = self.particles.T
         near = np.hypot(x - np.median(x), y - np.median(y)) < CLUSTER_RADIUS
         if near.sum() < CLUSTER_FRACTION * self.n:
@@ -185,7 +192,7 @@ class Localizer(Node):
         mth = math.atan2(np.sin(th[ok]).mean(), np.cos(th[ok]).mean())
         return float(x[ok].mean()), float(y[ok].mean()), mth
 
-    def publish_estimate(self, x, y, th=None):
+    def publish_estimate(self, x, y, th=None): #publish para el angulo en cuaterniones
         if th is None:
             near = np.hypot(self.particles[:, 0] - x, self.particles[:, 1] - y) < CLUSTER_RADIUS
             t = self.particles[near, 2] if near.any() else self.particles[:, 2]
@@ -198,7 +205,7 @@ class Localizer(Node):
         msg.pose.orientation.w = math.cos(th / 2.0)
         self.estimate_pub.publish(msg)
 
-    def to_pose_array(self):
+    def to_pose_array(self): # De array a pose
         msg = PoseArray()
         msg.header.frame_id = FRAME
         msg.header.stamp = self.get_clock().now().to_msg()
@@ -223,5 +230,5 @@ def main():
         rclpy.shutdown()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
