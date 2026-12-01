@@ -8,7 +8,6 @@
   <node pkg="very_simple_robot_simulator" name="world_state_gui" exec="world_state_gui.py" output="screen">
     <param name="map_file" value="$(find-pkg-share lab3)/config/mapa.yaml" />
   </node>
-
   <include file="$(find-pkg-share very_simple_robot_simulator)/launch/lidar_simulator.xml" />
 
   <node pkg="lab3" exec="sensor_model.py" name="sensor_model_node" output="screen" />

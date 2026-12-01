@@ -21,9 +21,12 @@ install(PROGRAMS
   #Parte 2: Sensor model
   nodes/sensor_model.py
   nodes/sensor_model_test.py
+  
 
 
   #Parte 3: Todo juntito
+  nodes/localizer.py
+  nodes/particle_viewer.py
 
   DESTINATION lib/${PROJECT_NAME}
 )

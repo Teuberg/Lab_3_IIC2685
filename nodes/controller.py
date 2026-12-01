@@ -10,9 +10,9 @@ import math
 #Le puse sleep pq se mew suscribia antes de tiempo y como q me lo bugeaba xd
 import time
 
-MAX_VEL_EFFORT = 0.2
+MAX_VEL_EFFORT = 0.3
 VEL_KP = 1.0 #1.0
-VEL_KI = 0.3 #(1.0, 0.3)
+VEL_KI = 0.1 #(1.0, 0.3)
 VEL_KD = 0.0
 
 MAX_ANGLE_EFFORT = 0.5
