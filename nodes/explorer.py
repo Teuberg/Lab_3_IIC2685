@@ -19,7 +19,7 @@ SIDE_FROM_DEG = 10
 WALL_RAY_DEG = 20                 
 ALIGN_TOL = math.radians(6)       
 ALIGN_MAX = math.radians(45)      
-TURN_BIAS = 0.3                  
+TURN_BIAS = 0.9               
 EXPLORE_TURN_PROB = 0.1
 
 
